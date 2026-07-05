@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text & Shape Morphing Engine</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #050508;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+        
+        /* --- LOADER STYLING --- */
+        #loader {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050508;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.8s ease, visibility 0.8s ease;
+        }
+        .matrix-ring {
+            width: 80px;
+            height: 80px;
+            border: 2px dashed #00ffcc;
+            border-radius: 50%;
+            animation: spin 3s linear infinite;
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);
+        }
+        .loader-text {
+            color: #ffffff;
+            margin-top: 20px;
+            font-size: 1.1rem;
+            letter-spacing: 5px;
+            text-transform: uppercase;
+            text-shadow: 0 0 8px rgba(0, 255, 204, 0.6);
+        }
+        .loader-sub {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 0.75rem;
+            margin-top: 5px;
+            letter-spacing: 2px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* --- MAIN INTERFACE --- */
+        #mainContent {
+            opacity: 0;
+            transition: opacity 1s ease;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        .ui-container {
+            position: absolute;
+            bottom: 40px;
+            z-index: 10;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+            padding: 0 20px;
+        }
+        .shape-label {
+            color: #ffffff;
+            font-size: 1.4rem;
+            font-weight: 300;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(0, 255, 204, 0.6);
+        }
+        .controls-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 15px 25px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(15px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            max-width: 100%;
+        }
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        button {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.5);
+            padding: 8px 18px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            border-radius: 20px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border: 1px solid transparent;
+        }
+        button:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.05);
+        }
+        button.active {
+            color: #00ffcc;
+            background: rgba(0, 255, 204, 0.1);
+            border-color: rgba(0, 255, 204, 0.3);
+            text-shadow: 0 0 8px rgba(0, 255, 204, 0.4);
+        }
+        
+        /* --- INPUT FIELD STYLING --- */
+        .input-box {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            padding: 10px 20px;
+            color: #ffffff;
+            font-size: 0.95rem;
+            text-align: center;
+            outline: none;
+            letter-spacing: 2px;
+            width: 320px;
+            max-width: 100%;
+            transition: all 0.3s ease;
+        }
+        .input-box:focus {
+            border-color: #00ffcc;
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);
+        }
+        .input-box::placeholder {
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+        }
+
+        /* Responsive adjustments for mobile screens */
+        @media (max-width: 480px) {
+            .shape-label { font-size: 1.1rem; letter-spacing: 2px; }
+            button { padding: 6px 12px; font-size: 0.75rem; }
+            .input-box { font-size: 0.85rem; width: 100%; }
+            .ui-container { bottom: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="matrix-ring"></div>
+        <div class="loader-text">Loading Morph Engine</div>
+        <div class="loader-sub">Structuring Quantum Particles...</div>
+    </div>
+
+    <div id="mainContent">
+        <canvas id="particleCanvas"></canvas>
+
+        <div class="ui-container">
+            <div class="shape-label" id="shapeLabel">Heart Shape</div>
+            
+            <div class="controls-wrapper">
+                <div class="controls">
+                    <button onclick="changeShape(0)" id="btn0" class="active">Heart</button>
+                    <button onclick="changeShape(1)" id="btn1">Infinity</button>
+                    <button onclick="changeShape(2)" id="btn2">Rose Curve</button>
+                </div>
+                
+                <input type="text" id="customInput" class="input-box" placeholder="Type text & press Enter..." maxlength="15">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const loader = document.getElementById('loader');
+        const mainContent = document.getElementById('mainContent');
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext('2d');
+        const shapeLabel = document.getElementById('shapeLabel');
+        const customInput = document.getElementById('customInput');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        // Engine Configuration
+        const PARTICLE_COUNT = 1600; 
+        const particles = [];
+        let currentMode = 'shape'; // 'shape' or 'text'
+        let currentShapeIndex = 0;
+        const shapeNames = ["Heart Shape", "Infinity (Lemniscate)", "Mathematical Rose Curve"];
+        const MORPH_SPEED = 0.05; 
+        
+        let textTargets = []; 
+        let autoCycleInterval = null;
+
+        // 2 Seconds Loader Fadeout
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                loader.style.opacity = '0';
+                loader.style.visibility = 'hidden';
+                mainContent.style.opacity = '1';
+                startAutoCycle(); // Auto loop starts right after loading screen finishes
+            }, 2000); 
+        });
+
+        // Window Resizing Handlers
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            if (currentMode === 'text' && customInput.value) {
+                createTextCoordinates(customInput.value);
+            }
+        });
+
+        // --- PARAMETRIC MATHEMATICAL CURVES ---
+        
+        function getHeartCoords(i, total) {
+            const t = (i / total) * Math.PI * 2;
+            const scale = Math.min(width, height) * 0.018; 
+            
+            const x = 16 * Math.pow(Math.sin(t), 3);
+            const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+            
+            return {
+                x: width / 2 + x * scale,
+                y: height / 2 - y * scale 
+            };
+        }
+
+        function getInfinityCoords(i, total) {
+            const t = (i / total) * Math.PI * 2;
+            const scale = Math.min(width, height) * 0.35;
+            const denom = 1 + Math.sin(t) * Math.sin(t);
+            return { 
+                x: width / 2 + (scale * Math.cos(t)) / denom, 
+                y: height / 2 + (scale * Math.sin(t) * Math.cos(t)) / denom 
+            };
+        }
+
+        function getRoseCoords(i, total) {
+            const t = (i / total) * Math.PI * 2 * 4; 
+            const k = 6; 
+            const radius = Math.min(width, height) * 0.3;
+            const r = radius * Math.cos(k * t);
+            return { 
+                x: width / 2 + r * Math.cos(t), 
+                y: height / 2 + r * Math.sin(t) 
+            };
+        }
+
+        // --- CUSTOM ALPHABET TEXT GRAPH SYSTEM ---
+        function createTextCoordinates(text) {
+            textTargets = [];
+            
+            const memCanvas = document.createElement('canvas');
+            const memCtx = memCanvas.getContext('2d');
+            memCanvas.width = width;
+            memCanvas.height = height;
+            
+            const fontSize = Math.min(width * 0.11, 130);
+            memCtx.font = `bold ${fontSize}px 'Segoe UI', sans-serif`;
+            memCtx.fillStyle = 'white';
+            memCtx.textAlign = 'center';
+            memCtx.textBaseline = 'middle';
+            memCtx.fillText(text, width / 2, height / 2);
+            
+            const imgData = memCtx.getImageData(0, 0, width, height).data;
+            const buffer = [];
+            
+            const step = Math.max(2, Math.floor((width * height) / 95000)); 
+            
+            for (let y = 0; y < height; y += step) {
+                for (let x = 0; x < width; x += step) {
+                    const index = (y * width + x) * 4;
+                    if (imgData[index + 3] > 120) { 
+                        buffer.push({ x: x, y: y });
+                    }
+                }
+            }
+            
+            if(buffer.length > 0) {
+                for(let i = 0; i < PARTICLE_COUNT; i++) {
+                    textTargets.push(buffer[i % buffer.length]);
+                }
+            }
+        }
+
+        // Target Handler Coordinator
+        function getTargetCoords(i, total) {
+            if (currentMode === 'text') {
+                if (textTargets.length > 0) return textTargets[i];
+                return getHeartCoords(i, total); 
+            } else {
+                switch(currentShapeIndex) {
+                    case 0: return getHeartCoords(i, total);
+                    case 1: return getInfinityCoords(i, total);
+                    case 2: return getRoseCoords(i, total);
+                    default: return getHeartCoords(i, total);
+                }
+            }
+        }
+
+        // --- SETUP INITIAL PARTICLES ---
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+            particles.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                size: Math.random() * 1.6 + 0.8,
+                // Unified Cyber Cyan/Blue Palette for all states
+                color: `rgba(0, ${Math.floor(Math.random() * 155) + 100}, ${Math.floor(Math.random() * 55) + 200}, ${Math.random() * 0.6 + 0.4})`
+            });
+        }
+
+        // --- CONTROLS ENGINE & AUTO-CYCLE ENGINE ---
+        
+        function startAutoCycle() {
+            if(autoCycleInterval) clearInterval(autoCycleInterval);
+            autoCycleInterval = setInterval(() => {
+                if (currentMode === 'shape') {
+                    let nextShape = (currentShapeIndex + 1) % 3;
+                    changeShape(nextShape);
+                }
+            }, 5000);
+        }
+
+        function stopAutoCycle() {
+            if(autoCycleInterval) {
+                clearInterval(autoCycleInterval);
+                autoCycleInterval = null;
+            }
+        }
+
+        window.changeShape = function(index) {
+            currentMode = 'shape';
+            currentShapeIndex = index;
+            shapeLabel.innerText = shapeNames[index];
+            customInput.value = ''; 
+            
+            document.querySelectorAll('.controls button').forEach((btn, i) => {
+                if(i === index) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+
+            startAutoCycle();
+        };
+
+        customInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                processTextInput();
+            }
+        });
+
+        customInput.addEventListener('input', () => {
+            processTextInput();
+        });
+
+        function processTextInput() {
+            const val = customInput.value.trim();
+            if (val.length > 0) {
+                stopAutoCycle();
+                currentMode = 'text';
+                shapeLabel.innerText = `Custom: "${val}"`;
+                
+                document.querySelectorAll('.controls button').forEach(btn => btn.classList.remove('active'));
+                createTextCoordinates(val);
+            } else {
+                currentMode = 'shape';
+                changeShape(currentShapeIndex);
+            }
+        }
+
+        // --- MAIN RENDERING ANIMATION ENGINE ---
+        function animate() {
+            ctx.fillStyle = 'rgba(5, 5, 8, 0.22)';
+            ctx.fillRect(0, 0, width, height);
+
+            particles.forEach((p, i) => {
+                const target = getTargetCoords(i, PARTICLE_COUNT);
+
+                // Easing calculation (Lerp Formula)
+                p.x += (target.x - p.x) * MORPH_SPEED;
+                p.y += (target.y - p.y) * MORPH_SPEED;
+
+                // Micro quantum noise
+                const noiseX = (Math.random() - 0.5) * 0.4;
+                const noiseY = (Math.random() - 0.5) * 0.4;
+
+                ctx.beginPath();
+                ctx.arc(p.x + noiseX, p.y + noiseY, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = p.color; // Standardized clean theme color
+                ctx.fill();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
